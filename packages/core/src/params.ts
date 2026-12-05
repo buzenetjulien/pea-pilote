@@ -63,7 +63,16 @@ export interface PortfolioRules {
   affordabilityHorizonMonths: number;
 }
 
-export type SelectionMode = "rotation" | "rebalance";
+/**
+ * Choix du second ordre du mois :
+ * - `rotation` : la valeur suivante de la liste ;
+ * - `rebalance` : l'action la plus en dessous de son poids cible dans la poche actions ;
+ * - `targets` : la ligne (ETF secondaire ou action) la plus en dessous de son poids cible dans le PEA.
+ */
+export type SelectionMode = "rotation" | "rebalance" | "targets";
+
+/** Que faire du second ordre quand aucune ligne cible ne passe les règles (mode `targets`). */
+export type SecondOrderFallback = "core" | "none";
 
 export interface PlanSettings {
   openingDate: IsoDate;
@@ -80,6 +89,13 @@ export interface PlanSettings {
   targetWeightsInStocksBp: Record<string, Bp>;
   /** Places autorisées (codes MIC). */
   allowedMarkets: string[];
+  /**
+   * Mode `targets` : poids cibles dans le PEA entier, en pb, par ISIN, des lignes servies par le second ordre
+   * (ETF secondaires et actions). L'ETF cœur n'y figure pas : il reçoit l'ordre n°1.
+   */
+  secondOrderTargetsBp?: Record<string, Bp>;
+  /** Mode `targets` : repli quand aucune ligne ne passe. Par défaut `none`. */
+  secondOrderFallback?: SecondOrderFallback;
 }
 
 export interface TaxSettings {
@@ -89,11 +105,53 @@ export interface TaxSettings {
   contributionCapCents: Cents;
 }
 
+export interface MarketHours {
+  /** Fuseau de la place, ex. Europe/Paris. */
+  timeZone: string;
+  /** Ouverture « 09:00 ». */
+  open: string;
+  /** Clôture « 17:30 ». */
+  close: string;
+  /** Jours de fermeture (AAAA-MM-JJ). */
+  holidays: IsoDate[];
+}
+
+export interface DataSettings {
+  /** Appels quotidiens autorisés chez le fournisseur de cours (offre gratuite EODHD : 20). */
+  quotesDailyCallLimit: number;
+  /** Heure (Paris) de la récupération des clôtures, « 17:45 ». */
+  closeFetchTime: string;
+  /** Heure (Paris) d'envoi de la fiche le jour d'investissement, « 07:30 ». */
+  sheetSendTime: string;
+  /** Variation quotidienne déclenchant une alerte sur une ligne détenue, en pb. */
+  dailyMoveAlertBp: Bp;
+}
+
+/**
+ * Primes investies en actions (choix de Julien du 05/12/2026 : les règles de construction mensuelles
+ * ne s'appliquent pas aux achats faits avec une prime ; restent contrôlés : éligibilité PEA, place autorisée,
+ * actions entières, montant disponible et nombre d'ordres).
+ */
+export interface BonusSettings {
+  /** Nombre maximum d'ordres pour investir une prime. */
+  maxOrders: number;
+  /** Titres proposés pour une prime (ISIN), en plus des lignes déjà détenues. */
+  candidates: string[];
+  /** Montant minimum d'un ordre de prime, pour éviter les petits ordres à frais fixes. */
+  minOrderCents: Cents;
+  /** Seuils d'information affichés (non bloquants) : poids d'une ligne et part des actions dans le PEA. */
+  infoMaxWeightPerStockBp: Bp;
+  infoMaxStocksTotalBp: Bp;
+}
+
 export interface ParamTypes {
   "fees.schedule": FeeSchedule;
+  "market.hours": MarketHours;
+  "data.settings": DataSettings;
   "rules.portfolio": PortfolioRules;
   "plan.settings": PlanSettings;
   "tax.pea": TaxSettings;
+  "bonus.settings": BonusSettings;
 }
 
 export type ParamKey = keyof ParamTypes;

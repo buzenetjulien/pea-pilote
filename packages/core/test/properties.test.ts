@@ -1,7 +1,8 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { brokerageFee, buildMonthlySheet, cashBalance, cashMovementForOrder, computePositions, lineAmount, maxAffordable, type CashMovement, type ExecutedOrder } from "../src";
-import { ACA, DCAM, instruments, intégral, storeWith, TTE } from "./fixtures";
+import { brokerageFee, buildMonthlySheet, cashBalance, cashMovementForOrder, computePositions, lineAmount, maxAffordable, suggestedOrders, type CashMovement, type ExecutedOrder } from "../src";
+import { DEFAULT_PARAMS, rankTargets, type PlanSettings } from "../src";
+import { ACA, DCAM, DSY, instruments, intégral, PAEEM, storeWith, SU, TTE, WPEA } from "./fixtures";
 
 describe("propriétés", () => {
   it("maxAffordable ne dépasse jamais le budget et achète des parts entières", () => {
@@ -39,7 +40,7 @@ describe("propriétés", () => {
             cash.push({ date: `${y}-${month}-02`, kind: "contribution", amountCents: 20_000 });
             contributed += 20_000;
             const sheet = buildMonthlySheet({ date, params, instruments, orders, cash, quotes });
-            const suggested = [sheet.etf.order, sheet.stock.kind === "buy" ? sheet.stock.order : null].filter((o) => o !== null);
+            const suggested = suggestedOrders(sheet);
             expect(suggested.length).toBeLessThanOrEqual(2);
             for (const s of suggested) {
               expect(Number.isInteger(s.qty) && s.qty >= 1).toBe(true);
@@ -65,6 +66,58 @@ describe("propriétés", () => {
         },
       ),
       { numRuns: 60 },
+    );
+  });
+
+  it("mode « cibles » sur 36 mois : au plus 2 ordres, espèces positives, achats d'actions conformes, ETF limités au cœur et aux cibles", () => {
+    const strategy = DEFAULT_PARAMS.find((p) => p.key === "plan.settings")!.value as PlanSettings;
+    const targets = { [PAEEM]: 1_000, [DSY]: 500, [TTE]: 500, [SU]: 500 };
+    fc.assert(
+      fc.property(
+        fc.array(
+          fc.tuple(fc.integer({ min: 50_000, max: 100_000 }), fc.integer({ min: 250_000, max: 450_000 }), fc.integer({ min: 150_000, max: 400_000 }), fc.integer({ min: 500_000, max: 1_100_000 }), fc.integer({ min: 1_500_000, max: 3_000_000 })),
+          { minLength: 36, maxLength: 36 },
+        ),
+        fc.boolean(),
+        fc.constantFrom<"core" | "none">("core", "none"),
+        (pricePath, cap, fallback) => {
+          const params = storeWith({
+            fees: { legalCapBp: cap ? 50 : null },
+            plan: { ...strategy, rotation: [DSY, TTE, SU], secondOrderTargetsBp: targets, secondOrderFallback: fallback },
+          });
+          const orders: ExecutedOrder[] = [];
+          const cash: CashMovement[] = [];
+          for (let m = 0; m < 36; m += 1) {
+            const y = 2027 + Math.floor(m / 12);
+            const month = String((m % 12) + 1).padStart(2, "0");
+            const date = `${y}-${month}-20`;
+            const [w, e, d, t, su] = pricePath[m]!;
+            const quotes = Object.fromEntries([[WPEA, w], [PAEEM, e], [DSY, d], [TTE, t], [SU, su]].map(([i, p]) => [i, { priceE4: p as number, asOf: date, source: "test", delay: "c" }]));
+            cash.push({ date: `${y}-${month}-02`, kind: "contribution", amountCents: 20_000 });
+            const sheet = buildMonthlySheet({ date, params, instruments, orders, cash, quotes });
+            const suggested = suggestedOrders(sheet);
+            expect(suggested.length).toBeLessThanOrEqual(2);
+            expect(sheet.stock.kind === "buy" && sheet.secondEtf !== null).toBe(false);
+            for (const s of suggested) {
+              expect(Number.isInteger(s.qty) && s.qty >= 1).toBe(true);
+              if (s !== sheet.etf.order && sheet.stock.kind !== "buy") expect([WPEA, PAEEM]).toContain(s.isin);
+              const exec: ExecutedOrder = { id: `${date}-${s.isin}-${s.qty}`, date, isin: s.isin, side: "buy", qty: s.qty, priceE4: s.limitPriceE4, feeCents: s.feeCents };
+              orders.push(exec);
+              cash.push(cashMovementForOrder(exec));
+            }
+            if (sheet.stock.kind === "buy") expect(sheet.stock.checks.filter((c) => !c.ok)).toEqual([]);
+            expect(cashBalance(cash)).toBeGreaterThanOrEqual(0);
+            expect(sheet.kittyAfterCents).toBe(cashBalance(cash));
+            // Le classement ne propose jamais l'ETF cœur ni une ligne au-dessus de sa cible.
+            for (const g of rankTargets(params.get("plan.settings", date), sheet.portfolioAfter, new Map(instruments.map((i) => [i.isin, i])))) {
+              expect(g.isin).not.toBe(WPEA);
+              expect(g.gapBp).toBeGreaterThan(0);
+            }
+          }
+          return true;
+        },
+      ),
+      { numRuns: 40 },
     );
   });
 });

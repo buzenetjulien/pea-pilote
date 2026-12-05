@@ -42,10 +42,13 @@ export interface ExecutedOrder {
   qty: number;
   priceE4: PriceE4;
   feeCents: Cents;
+  /** Ordre payé avec une prime : hors du compte des ordres mensuels. */
+  bonusId?: string;
 }
 
 export type CashKind =
   | "contribution"
+  | "bonus"
   | "buy"
   | "sell"
   | "dividend"
@@ -202,6 +205,6 @@ export function valuePortfolio(
 /** Total des versements à une date (incluse). */
 export function totalContributions(movements: CashMovement[], asOf?: IsoDate): Cents {
   return movements
-    .filter((m) => m.kind === "contribution" && (asOf === undefined || m.date <= asOf))
+    .filter((m) => (m.kind === "contribution" || m.kind === "bonus") && (asOf === undefined || m.date <= asOf))
     .reduce((s, m) => s + m.amountCents, 0);
 }
