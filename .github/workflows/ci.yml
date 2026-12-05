@@ -30,6 +30,8 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # Le client Prisma n'est pas généré par l'installation : on le génère explicitement.
+      - run: pnpm --filter @pea/web exec prisma generate
       - run: pnpm --filter @pea/web exec prisma migrate deploy
       - run: pnpm typecheck
       - run: pnpm test
