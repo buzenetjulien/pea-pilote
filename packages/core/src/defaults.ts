@@ -55,26 +55,38 @@ export const DEFAULT_PARAMS: DatedParam[] = [
     validFrom: "2026-12-01",
     validTo: null,
     confirmed: false,
-    source: "Cahier des charges de Julien, 05/12/2026",
-    note: "Date d'ouverture exacte, ETF cœur et liste de rotation à confirmer.",
+    source: "Cahier des charges de Julien, 05/12/2026 ; répartition validée par Julien le 05/12/2026 (document « Stratégie du PEA »)",
+    note:
+      "Répartition validée : WPEA 120 € par mois, PAEEM 10 % du PEA, six actions à 5 % chacune. Reste à confirmer : la date d'ouverture exacte du PEA.",
     value: {
       openingDate: "2026-12-01",
       monthlyContributionCents: 20_000,
       investDayOfMonth: 20,
-      coreTargetCents: 13_000,
+      coreTargetCents: 12_000,
       coreTargetMinCents: 10_000,
       coreTargetMaxCents: 16_000,
-      coreIsin: "FR001400U5Q4",
-      selectionMode: "rotation",
+      coreIsin: "IE0002XZSHO1",
+      selectionMode: "targets",
+      // Ordre d'achat prévu ; sert aussi à départager deux lignes à écart égal.
       rotation: [
-        "FR0000045072",
-        "FR0000120271",
-        "FR0000120578",
-        "FR0000125486",
-        "FR0000120073",
-        "FR0000121972",
+        "FR0014003TT8", // Dassault Systèmes
+        "FR0000120271", // TotalEnergies
+        "FR0000120578", // Sanofi
+        "FR0000125486", // Vinci
+        "NL0000226223", // STMicroelectronics
+        "FR0000121972", // Schneider Electric
       ],
       targetWeightsInStocksBp: {},
+      secondOrderTargetsBp: {
+        FR0013412020: 1_000, // Amundi PEA Emergent (PAEEM)
+        FR0014003TT8: 500,
+        FR0000120271: 500,
+        FR0000120578: 500,
+        FR0000125486: 500,
+        NL0000226223: 500,
+        FR0000121972: 500,
+      },
+      secondOrderFallback: "core",
       allowedMarkets: ["XPAR", "XAMS", "XBRU", "XLIS"],
     },
   },
@@ -152,7 +164,7 @@ export const DEFAULT_INSTRUMENTS: Instrument[] = [
   etf("FR001400U5Q4", "DCAM", "Amundi PEA Monde (MSCI World)"),
   etf("IE0002XZSHO1", "WPEA", "iShares MSCI World Swap PEA"),
   etf("LU1681043599", "CW8", "Amundi MSCI World"),
-  etf("FR0013412020", "PAEEM", "Amundi PEA Emergents (MSCI EM)"),
+  etf("FR0013412020", "PAEEM", "Amundi PEA Emergent"),
   stock("FR0000120271", "TTE", "TotalEnergies", "Énergie", "FR"),
   stock("FR0000120578", "SAN", "Sanofi", "Santé", "FR"),
   stock("FR0000120073", "AI", "Air Liquide", "Matériaux", "FR"),
@@ -165,4 +177,8 @@ export const DEFAULT_INSTRUMENTS: Instrument[] = [
   stock("FR0000125486", "DG", "Vinci", "Industrie", "FR"),
   stock("NL0000235190", "AIR", "Airbus", "Industrie", "NL"),
   stock("FR0000073272", "SAF", "Safran", "Industrie", "FR"),
+  stock("FR0014003TT8", "DSY", "Dassault Systèmes", "Technologie", "FR"),
+  stock("NL0000226223", "STMPA", "STMicroelectronics", "Technologie", "NL"),
+  stock("FR0010307819", "LR", "Legrand", "Industrie", "FR"),
+  stock("FR0013280286", "BIM", "bioMérieux", "Santé", "FR"),
 ];

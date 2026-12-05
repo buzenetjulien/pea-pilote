@@ -69,7 +69,14 @@ export interface ReconciliationLine {
 }
 
 /** Rapproche les ordres suggérés d'une fiche des ordres réellement exécutés le même mois. */
-export function reconcile(suggested: SuggestedOrder[], executed: ExecutedOrder[]): ReconciliationLine[] {
+export function reconcile(suggestedRaw: SuggestedOrder[], executed: ExecutedOrder[]): ReconciliationLine[] {
+  // Deux ordres conseillés sur le même titre (ETF cœur + complément) se rapprochent ensemble.
+  const merged = new Map<string, SuggestedOrder>();
+  for (const s of suggestedRaw) {
+    const prev = merged.get(s.isin);
+    merged.set(s.isin, prev ? { ...prev, qty: prev.qty + s.qty, totalCents: prev.totalCents + s.totalCents } : s);
+  }
+  const suggested = [...merged.values()];
   return suggested.map((s) => {
     const ex = executed.filter((e) => e.isin === s.isin && e.side === "buy");
     const executedQty = ex.reduce((sum, e) => sum + e.qty, 0);

@@ -1,6 +1,14 @@
 # pea-pilote
 
-Application personnelle de pilotage d'un PEA : chaque mois, elle calcule la **fiche d'ordre** (ETF cœur + éventuellement une action), l'envoie par e-mail et en notification, et suit les ordres réellement passés. Elle ne passe jamais d'ordre.
+Application personnelle de pilotage d'un PEA : chaque mois, elle calcule la **fiche d'ordre** (ETF cœur + un second ordre), l'envoie par e-mail et en notification, et suit les ordres réellement passés. Elle ne passe jamais d'ordre.
+
+## Stratégie par défaut (validée le 5 décembre 2026)
+
+- **Ordre n°1** : 120 € sur l'ETF Monde iShares MSCI World Swap PEA (WPEA).
+- **Ordre n°2** (mode « cibles ») : la ligne la plus en retard sur son poids cible dans le PEA, parmi celles que les règles autorisent : ETF émergents Amundi PEA Emergent (PAEEM) à 10 %, et six actions à 5 % chacune (Dassault Systèmes, TotalEnergies, Sanofi, Vinci, STMicroelectronics, Schneider Electric).
+  - Si une action n'est bloquée que par le montant et devient achetable dans l'horizon fixé (3 mois), la cagnotte est épargnée pour elle ; une seule part de WPEA est alors achetée si sauter le second ordre faisait perdre l'exonération d'abonnement.
+  - Si aucune ligne ne passe, la cagnotte complète WPEA (`secondOrderFallback: "core"`).
+- Les modes `rotation` et `rebalance` restent disponibles dans *Paramètres > Plan*.
 
 Conception gratuite : aucun coût récurrent (offres gratuites de Vercel, Supabase, Resend, EODHD et de la BCE).
 

@@ -50,13 +50,14 @@ async function callsUsedToday(now: Date): Promise<number> {
   return agg._sum.apiCalls ?? 0;
 }
 
-/** Ordre de priorité : ETF cœur, lignes détenues, prochaines actions de la rotation, puis le reste. */
+/** Ordre de priorité : ETF cœur, lignes détenues, lignes cibles du second ordre, liste d'actions, puis le reste. */
 async function trackedIsins(): Promise<string[]> {
   const [params, instruments, orders] = await Promise.all([loadParams(), loadInstruments(), loadOrders()]);
   const today = toIsoDate(new Date());
   const plan = params.get("plan.settings", today);
   const held = [...computePositions(orders).values()].filter((p) => p.qty > 0).map((p) => p.isin);
-  const ordered = [plan.coreIsin, ...held, ...plan.rotation, ...instruments.map((i) => i.isin)];
+  const targets = Object.keys(plan.secondOrderTargetsBp ?? {});
+  const ordered = [plan.coreIsin, ...held, ...targets, ...plan.rotation, ...instruments.map((i) => i.isin)];
   return [...new Set(ordered)];
 }
 

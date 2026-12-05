@@ -63,7 +63,16 @@ export interface PortfolioRules {
   affordabilityHorizonMonths: number;
 }
 
-export type SelectionMode = "rotation" | "rebalance";
+/**
+ * Choix du second ordre du mois :
+ * - `rotation` : la valeur suivante de la liste ;
+ * - `rebalance` : l'action la plus en dessous de son poids cible dans la poche actions ;
+ * - `targets` : la ligne (ETF secondaire ou action) la plus en dessous de son poids cible dans le PEA.
+ */
+export type SelectionMode = "rotation" | "rebalance" | "targets";
+
+/** Que faire du second ordre quand aucune ligne cible ne passe les règles (mode `targets`). */
+export type SecondOrderFallback = "core" | "none";
 
 export interface PlanSettings {
   openingDate: IsoDate;
@@ -80,6 +89,13 @@ export interface PlanSettings {
   targetWeightsInStocksBp: Record<string, Bp>;
   /** Places autorisées (codes MIC). */
   allowedMarkets: string[];
+  /**
+   * Mode `targets` : poids cibles dans le PEA entier, en pb, par ISIN, des lignes servies par le second ordre
+   * (ETF secondaires et actions). L'ETF cœur n'y figure pas : il reçoit l'ordre n°1.
+   */
+  secondOrderTargetsBp?: Record<string, Bp>;
+  /** Mode `targets` : repli quand aucune ligne ne passe. Par défaut `none`. */
+  secondOrderFallback?: SecondOrderFallback;
 }
 
 export interface TaxSettings {

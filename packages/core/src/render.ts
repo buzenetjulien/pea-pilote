@@ -55,7 +55,18 @@ export function renderSheet(sheet: MonthlySheet, ctx: RenderContext): RenderedSh
   });
 
   const stockLines: string[] = [];
-  if (sheet.stock.kind === "buy") {
+  const second = sheet.secondEtf ?? null;
+  if (second) {
+    const o = second.order;
+    stockLines.push(...orderLines(o, ctx.instruments.get(o.isin)));
+    stockLines.push(`Pourquoi : ${second.reason}.`);
+    if (sheet.stock.kind === "wait" && sheet.stock.candidateName) {
+      stockLines.push(
+        `Action la mieux placée : ${sheet.stock.candidateName}` +
+          (sheet.stock.monthsUntilPossible !== null ? `, achat possible dans ${sheet.stock.monthsUntilPossible} mois à cours constants.` : "."),
+      );
+    }
+  } else if (sheet.stock.kind === "buy") {
     const o = sheet.stock.order;
     stockLines.push(...orderLines(o, ctx.instruments.get(o.isin)));
     if (ctx.stockRationale) {
@@ -80,7 +91,8 @@ export function renderSheet(sheet: MonthlySheet, ctx: RenderContext): RenderedSh
       stockLines.push("Achat impossible dans les 36 prochains mois à cours constants : revoir la liste.");
     }
   }
-  sections.push({ title: "Ordre n°2 — Action", lines: stockLines });
+  const secondTitle = !second ? "Ordre n°2 — Action" : second.role === "secondary" ? "Ordre n°2 — ETF secondaire" : "Ordre n°2 — Complément ETF cœur";
+  sections.push({ title: secondTitle, lines: stockLines });
 
   const p = sheet.portfolioAfter;
   const gain = p.lines.reduce((s, l) => s + l.unrealizedGainCents, 0);
@@ -135,7 +147,11 @@ export function renderSheet(sheet: MonthlySheet, ctx: RenderContext): RenderedSh
   sections.push({ title: "Rappels", lines: [...PRACTICAL_TIPS, SHEET_DISCLAIMER] });
 
   const subject = `Fiche d'ordre du ${frenchDate(sheet.date)} — ${etf ? `${etf.qty} ${etf.ticker}` : "pas d'ETF"}${
-    sheet.stock.kind === "buy" ? ` + ${sheet.stock.order.qty} ${sheet.stock.order.ticker}` : ", action : attendre"
+    sheet.stock.kind === "buy"
+      ? ` + ${sheet.stock.order.qty} ${sheet.stock.order.ticker}`
+      : second
+        ? ` + ${second.order.qty} ${second.order.ticker}`
+        : ", action : attendre"
   }`;
 
   const text = [subject, "", ...sections.flatMap((s) => [s.title.toUpperCase(), ...s.lines.map((l) => `- ${l}`), ""])].join("\n");

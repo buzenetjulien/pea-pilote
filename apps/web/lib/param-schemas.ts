@@ -31,11 +31,16 @@ export const PARAM_SCHEMAS: Record<ParamKey, z.ZodType> = {
     investDayOfMonth: int.min(1).max(31),
     coreTargetCents: cents, coreTargetMinCents: cents, coreTargetMaxCents: cents,
     coreIsin: z.string().length(12),
-    selectionMode: z.enum(["rotation", "rebalance"]),
+    selectionMode: z.enum(["rotation", "rebalance", "targets"]),
     rotation: z.array(z.string().length(12)),
     targetWeightsInStocksBp: z.record(z.string(), bp),
     allowedMarkets: z.array(z.string().min(4)),
-  }).refine((p) => p.coreTargetMinCents <= p.coreTargetCents && p.coreTargetCents <= p.coreTargetMaxCents, "la cible ETF doit être entre le minimum et le maximum"),
+    secondOrderTargetsBp: z.record(z.string().length(12), bp).optional(),
+    secondOrderFallback: z.enum(["core", "none"]).optional(),
+  }).refine((p) => p.coreTargetMinCents <= p.coreTargetCents && p.coreTargetCents <= p.coreTargetMaxCents, "la cible ETF doit être entre le minimum et le maximum")
+    .refine((p) => p.selectionMode !== "targets" || Object.keys(p.secondOrderTargetsBp ?? {}).length > 0, "le mode « cibles » demande au moins une ligne cible")
+    .refine((p) => !(p.secondOrderTargetsBp && p.coreIsin in p.secondOrderTargetsBp), "l'ETF cœur ne peut pas être une ligne cible du second ordre")
+    .refine((p) => Object.values(p.secondOrderTargetsBp ?? {}).reduce((s, v) => s + v, 0) <= 10_000, "la somme des poids cibles dépasse 100 %"),
   "market.hours": z.object({ timeZone: z.string(), open: z.string().regex(/^\d{2}:\d{2}$/), close: z.string().regex(/^\d{2}:\d{2}$/), holidays: z.array(isoDate) }),
   "data.settings": z.object({ quotesDailyCallLimit: int.min(0), closeFetchTime: z.string(), sheetSendTime: z.string(), dailyMoveAlertBp: bp }),
   "tax.pea": z.object({ incomeTaxBeforeLockBp: bp, socialLevyBp: bp, lockYears: int.min(0), contributionCapCents: cents }),

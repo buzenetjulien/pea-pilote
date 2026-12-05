@@ -24,11 +24,23 @@ export const rules: PortfolioRules = {
   affordabilityHorizonMonths: 3,
 };
 
+/**
+ * Plan des premiers tests (ETF cœur DCAM à 130 €, rotation) : les tests du moteur restent indépendants
+ * des valeurs par défaut, qui suivent la stratégie de Julien.
+ */
+export const LEGACY_PLAN: Partial<PlanSettings> = {
+  coreIsin: "FR001400U5Q4",
+  coreTargetCents: 13_000,
+  selectionMode: "rotation",
+  secondOrderTargetsBp: {},
+  secondOrderFallback: "none",
+};
+
 export function storeWith(overrides: { fees?: Partial<FeeSchedule>; rules?: Partial<PortfolioRules>; plan?: Partial<PlanSettings> } = {}): ParamStore {
   const params: DatedParam[] = DEFAULT_PARAMS.map((p) => {
     if (p.key === "fees.schedule") return { ...p, value: { ...intégral, ...overrides.fees } };
     if (p.key === "rules.portfolio") return { ...p, value: { ...rules, ...overrides.rules } };
-    if (p.key === "plan.settings") return { ...p, value: { ...(p.value as PlanSettings), ...overrides.plan } };
+    if (p.key === "plan.settings") return { ...p, value: { ...(p.value as PlanSettings), ...LEGACY_PLAN, ...overrides.plan } };
     return p;
   });
   return new ParamStore(params);
@@ -51,3 +63,7 @@ export const SU = "FR0000121972";
 export const AI = "FR0000120073";
 export const MC = "FR0000121014";
 export const SAP = "DE0007164600";
+export const WPEA = "IE0002XZSHO1";
+export const PAEEM = "FR0013412020";
+export const DSY = "FR0014003TT8";
+export const STM = "NL0000226223";

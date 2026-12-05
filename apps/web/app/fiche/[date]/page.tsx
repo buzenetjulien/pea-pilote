@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { reconcile, type MonthlySheet, type SuggestedOrder } from "@pea/core";
+import { reconcile, suggestedOrders, type MonthlySheet } from "@pea/core";
 import { db } from "@/lib/db";
 import { fromIsoDate, toOrder } from "@/lib/convert";
 import { requireUser } from "@/lib/supabase-server";
@@ -15,7 +15,8 @@ export default async function SheetPage({ params }: { params: Promise<{ date: st
   if (!row) notFound();
   const payload = row.payload as unknown as MonthlySheet;
   const sections = row.text.split("\n\n").slice(1);
-  const suggested: SuggestedOrder[] = [payload.etf.order, payload.stock.kind === "buy" ? payload.stock.order : null].filter((o): o is SuggestedOrder => o !== null);
+  // Les fiches enregistrées avant le mode « cibles » n'ont pas de champ secondEtf.
+  const suggested = suggestedOrders({ ...payload, secondEtf: payload.secondEtf ?? null });
   const monthStart = fromIsoDate(`${date.slice(0, 7)}-01`);
   const monthEnd = new Date(Date.UTC(Number(date.slice(0, 4)), Number(date.slice(5, 7)), 1));
   const executed = (await db.order.findMany({ where: { date: { gte: monthStart, lt: monthEnd } } })).map(toOrder);
