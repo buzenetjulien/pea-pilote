@@ -47,7 +47,7 @@ Prérequis : Node 22, pnpm 10, un compte GitHub, Supabase, Vercel, Resend et EOD
    - *Authentication > Users* : crée ton utilisateur (e-mail + mot de passe).
    - *Authentication > Multi-Factor* : active TOTP.
 2. **Variables** : copie `apps/web/.env.example` en `apps/web/.env` et remplis-le.
-3. **Base** :
+3. **Base** — sans rien installer : ajoute le secret `DIRECT_URL` dans *GitHub > Settings > Secrets and variables > Actions*, puis lance le workflow *Initialiser ou mettre à jour la base* (onglet *Actions*). En local :
    ```bash
    pnpm install
    pnpm --filter @pea/web db:migrate     # crée les tables

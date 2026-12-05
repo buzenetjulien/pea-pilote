@@ -1,0 +1,28 @@
+name: Initialiser ou mettre à jour la base
+
+# À lancer à la main (Actions > « Initialiser ou mettre à jour la base » > Run workflow)
+# après la création du projet Supabase, puis après chaque mise à jour qui ajoute une migration.
+# Applique les migrations et ajoute les paramètres et titres par défaut manquants
+# (les paramètres déjà en base ne sont jamais modifiés).
+on:
+  workflow_dispatch:
+
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    env:
+      DIRECT_URL: ${{ secrets.DIRECT_URL }}
+      DATABASE_URL: ${{ secrets.DIRECT_URL }}
+    steps:
+      - run: test -n "$DIRECT_URL" || { echo "Secret DIRECT_URL manquant (Settings > Secrets and variables > Actions)"; exit 1; }
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Migrations
+        run: pnpm --filter @pea/web exec prisma migrate deploy
+      - name: Paramètres et titres par défaut
+        run: pnpm --filter @pea/web db:seed
