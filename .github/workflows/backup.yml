@@ -1,0 +1,25 @@
+name: Sauvegarde hebdomadaire
+
+on:
+  schedule:
+    - cron: "0 3 * * 0" # dimanche 3 h UTC
+  workflow_dispatch:
+
+jobs:
+  dump:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Installer pg_dump 16
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client-16 || sudo apt-get install -y -qq postgresql-client
+      - name: Sauvegarde
+        env:
+          DIRECT_URL: ${{ secrets.DIRECT_URL }}
+        run: |
+          test -n "$DIRECT_URL" || { echo "Secret DIRECT_URL manquant"; exit 1; }
+          pg_dump "$DIRECT_URL" --schema=public --no-owner --format=custom --file=pea-$(date +%F).dump
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pea-backup
+          path: pea-*.dump
+          retention-days: 90

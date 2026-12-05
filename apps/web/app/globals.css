@@ -1,0 +1,25 @@
+:root { --bg:#fafaf7; --fg:#1b1b1b; --muted:#666; --line:#e3e1da; --accent:#1f5f8b; --warn:#a3470d; --ok:#2e7d32; }
+@media (prefers-color-scheme: dark) { :root { --bg:#141414; --fg:#eee; --muted:#aaa; --line:#333; --accent:#7fb7e0; --warn:#f0a36b; --ok:#7bc47f; } }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.5 -apple-system, "Segoe UI", Roboto, sans-serif; }
+main { max-width: 720px; margin: 0 auto; padding: 16px 16px 96px; }
+nav.tabs { position: fixed; bottom: 0; left: 0; right: 0; display:flex; justify-content: space-around; background: var(--bg); border-top: 1px solid var(--line); padding: 8px 0 calc(8px + env(safe-area-inset-bottom)); }
+nav.tabs a { color: var(--muted); text-decoration: none; font-size: 14px; }
+nav.tabs a:hover { color: var(--accent); }
+h1 { font-size: 22px; margin: 8px 0 16px; } h2 { font-size: 17px; margin: 24px 0 8px; }
+.card { border:1px solid var(--line); border-radius: 10px; padding: 12px 14px; margin: 12px 0; }
+.big { font-size: 28px; font-weight: 600; }
+.muted { color: var(--muted); font-size: 14px; }
+.warn { color: var(--warn); } .ok { color: var(--ok); }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th, td { text-align: left; padding: 6px 4px; border-bottom: 1px solid var(--line); vertical-align: top; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+form.grid { display: grid; gap: 8px; grid-template-columns: 1fr 1fr; }
+form.grid label { display: flex; flex-direction: column; font-size: 13px; color: var(--muted); }
+form.grid .full { grid-column: 1 / -1; }
+input, select, textarea, button { font: inherit; padding: 8px; border: 1px solid var(--line); border-radius: 8px; background: transparent; color: var(--fg); }
+textarea { font-family: ui-monospace, monospace; font-size: 13px; min-height: 220px; }
+button { background: var(--accent); color: white; border: none; cursor: pointer; }
+button.secondary { background: transparent; color: var(--accent); border: 1px solid var(--accent); }
+.error { color: var(--warn); font-weight: 600; }
+ul.sheet { padding-left: 18px; } ul.sheet li { margin: 2px 0; }

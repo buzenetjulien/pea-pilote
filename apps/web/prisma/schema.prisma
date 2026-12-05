@@ -1,0 +1,189 @@
+// Schéma de la base PEA.
+// Montants en centimes, cours en dix-millièmes d'euro, taux en points de base : toujours des entiers (BigInt / Int).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+/// Paramètre versionné : on n'en modifie jamais un, on ajoute une nouvelle version datée.
+model Parameter {
+  id        String    @id @default(cuid())
+  key       String
+  value     Json
+  validFrom DateTime  @db.Date
+  validTo   DateTime? @db.Date
+  source    String
+  confirmed Boolean   @default(false)
+  note      String?
+  createdAt DateTime  @default(now())
+
+  @@index([key, validFrom])
+}
+
+enum InstrumentKind {
+  etf
+  stock
+}
+
+model Instrument {
+  isin            String         @id
+  ticker          String
+  name            String
+  kind            InstrumentKind
+  mic             String
+  currency        String         @default("EUR")
+  sector          String?
+  country         String?
+  tickE4          Int
+  peaEligible     Boolean
+  peaSource       String
+  peaCheckedAt    DateTime       @db.Date
+  /// Symbole chez le fournisseur de cours (ex. DCAM.PA), calculé si vide.
+  providerSymbol  String?
+  active          Boolean        @default(true)
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  quotes  Quote[]
+  orders  Order[]
+}
+
+model Quote {
+  id        String     @id @default(cuid())
+  isin      String
+  instrument Instrument @relation(fields: [isin], references: [isin])
+  priceE4   BigInt
+  asOf      DateTime
+  delay     String
+  source    String
+  createdAt DateTime   @default(now())
+
+  @@unique([isin, asOf, source])
+  @@index([isin, asOf])
+}
+
+/// Séries de marché : EUR/USD, taux, indices. Valeur en dix-millièmes.
+model MarketPoint {
+  id       String   @id @default(cuid())
+  series   String
+  date     DateTime @db.Date
+  valueE4  BigInt
+  source   String
+  createdAt DateTime @default(now())
+
+  @@unique([series, date, source])
+}
+
+enum OrderSide {
+  buy
+  sell
+}
+
+enum OrderOrigin {
+  manual
+  csv
+  pdf
+}
+
+model Order {
+  id          String      @id @default(cuid())
+  date        DateTime    @db.Date
+  isin        String
+  instrument  Instrument  @relation(fields: [isin], references: [isin])
+  side        OrderSide
+  qty         Int
+  priceE4     BigInt
+  feeCents    BigInt
+  origin      OrderOrigin @default(manual)
+  sheetId     String?
+  sheet       MonthlySheet? @relation(fields: [sheetId], references: [id])
+  note        String?
+  createdAt   DateTime    @default(now())
+
+  cash CashMovement[]
+}
+
+enum CashKind {
+  contribution
+  buy
+  sell
+  dividend
+  subscription
+  custody
+  adjustment
+}
+
+/// Grand livre d'espèces : la cagnotte est la somme des mouvements.
+model CashMovement {
+  id          String   @id @default(cuid())
+  date        DateTime @db.Date
+  kind        CashKind
+  amountCents BigInt
+  orderId     String?
+  order       Order?   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  label       String?
+  createdAt   DateTime @default(now())
+
+  @@index([date])
+}
+
+/// Fiche d'ordre du mois, figée : sert de journal et se rapproche des ordres réels.
+model MonthlySheet {
+  id          String   @id @default(cuid())
+  date        DateTime @db.Date @unique
+  /// Résultat complet du moteur (MonthlySheet de @pea/core).
+  payload     Json
+  subject     String
+  text        String
+  html        String
+  emailedAt   DateTime?
+  pushedAt    DateTime?
+  createdAt   DateTime @default(now())
+
+  orders Order[]
+}
+
+model Alert {
+  id        String   @id @default(cuid())
+  kind      String
+  level     String
+  isin      String?
+  message   String
+  readAt    DateTime?
+  createdAt DateTime @default(now())
+}
+
+model PushSubscription {
+  id        String   @id @default(cuid())
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  createdAt DateTime @default(now())
+}
+
+/// Journal des tâches planifiées.
+model JobRun {
+  id         String   @id @default(cuid())
+  job        String
+  startedAt  DateTime @default(now())
+  finishedAt DateTime?
+  ok         Boolean?
+  detail     String?
+  /// Appels consommés chez le fournisseur de cours (quota gratuit : 20 par jour).
+  apiCalls   Int      @default(0)
+
+  @@index([job, startedAt])
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  at        DateTime @default(now())
+  action    String
+  detail    String?
+}

@@ -79,6 +79,28 @@ export const DEFAULT_PARAMS: DatedParam[] = [
     },
   },
   {
+    key: "market.hours",
+    validFrom: "2026-12-01",
+    validTo: null,
+    confirmed: false,
+    source: "Euronext, horaires de négociation et calendrier des jours fériés (à vérifier chaque année)",
+    note: "Séances écourtées des 24 et 31 décembre non modélisées.",
+    value: {
+      timeZone: "Europe/Paris",
+      open: "09:00",
+      close: "17:30",
+      holidays: ["2026-12-25", "2027-01-01", "2027-03-26", "2027-03-29"],
+    },
+  },
+  {
+    key: "data.settings",
+    validFrom: "2026-12-01",
+    validTo: null,
+    confirmed: true,
+    source: "Offre gratuite EODHD (20 appels par jour), relevée le 05/12/2026 ; seuil d'alerte du cahier des charges",
+    value: { quotesDailyCallLimit: 20, closeFetchTime: "17:45", sheetSendTime: "07:30", dailyMoveAlertBp: 500 },
+  },
+  {
     key: "tax.pea",
     validFrom: "2026-01-01",
     validTo: null,

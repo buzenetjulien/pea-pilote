@@ -1,0 +1,51 @@
+/**
+ * Validation des paramètres saisis dans l'application (un schéma par clé).
+ */
+import { z } from "zod";
+import type { ParamKey } from "@pea/core";
+
+const int = z.number().int();
+const bp = int.min(0).max(10_000);
+const cents = int.min(0);
+const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+
+export const PARAM_SCHEMAS: Record<ParamKey, z.ZodType> = {
+  "fees.schedule": z.object({
+    name: z.string().min(1),
+    tiers: z.array(z.object({ upToCents: cents.nullable(), rateBp: bp, fixedCents: cents, minCents: cents })).min(1)
+      .refine((t) => t.at(-1)?.upToCents === null, "la dernière tranche doit être sans limite (upToCents: null)"),
+    legalCapBp: bp.nullable(),
+    subscriptionCentsPerYear: cents,
+    subscriptionWaiverMinOrders: int.min(0).nullable(),
+    custodyBpPerYear: bp,
+    custodyPerLineCentsPerYear: cents,
+  }),
+  "rules.portfolio": z.object({
+    maxWeightPerStockBp: bp, maxStocksTotalBp: bp, maxSectorInStocksBp: bp.min(1),
+    sameSectorAllowedFromLines: int.min(0), maxOrdersPerMonth: int.min(1), feeThresholdBp: bp,
+    limitMarginBp: bp, affordabilityHorizonMonths: int.min(1),
+  }),
+  "plan.settings": z.object({
+    openingDate: isoDate,
+    monthlyContributionCents: cents,
+    investDayOfMonth: int.min(1).max(31),
+    coreTargetCents: cents, coreTargetMinCents: cents, coreTargetMaxCents: cents,
+    coreIsin: z.string().length(12),
+    selectionMode: z.enum(["rotation", "rebalance"]),
+    rotation: z.array(z.string().length(12)),
+    targetWeightsInStocksBp: z.record(z.string(), bp),
+    allowedMarkets: z.array(z.string().min(4)),
+  }).refine((p) => p.coreTargetMinCents <= p.coreTargetCents && p.coreTargetCents <= p.coreTargetMaxCents, "la cible ETF doit être entre le minimum et le maximum"),
+  "market.hours": z.object({ timeZone: z.string(), open: z.string().regex(/^\d{2}:\d{2}$/), close: z.string().regex(/^\d{2}:\d{2}$/), holidays: z.array(isoDate) }),
+  "data.settings": z.object({ quotesDailyCallLimit: int.min(0), closeFetchTime: z.string(), sheetSendTime: z.string(), dailyMoveAlertBp: bp }),
+  "tax.pea": z.object({ incomeTaxBeforeLockBp: bp, socialLevyBp: bp, lockYears: int.min(0), contributionCapCents: cents }),
+};
+
+export const PARAM_LABELS: Record<ParamKey, string> = {
+  "fees.schedule": "Frais de courtage, abonnement et droits de garde",
+  "rules.portfolio": "Règles de construction",
+  "plan.settings": "Plan : versement, ETF cœur, liste d'actions",
+  "market.hours": "Horaires et jours fériés d'Euronext",
+  "data.settings": "Données : quota, horaires des tâches, seuil d'alerte",
+  "tax.pea": "Fiscalité du PEA",
+};

@@ -1,0 +1,61 @@
+/**
+ * Test d'intégration sur une vraie base PostgreSQL (ignoré sans DATABASE_URL).
+ * Saisie d'un versement et d'un ordre, puis calcul de la fiche du mois.
+ */
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { db } from "@/lib/db";
+import { generateSheet } from "@/lib/jobs";
+import { InputError, recordCash, recordOrder, addParamVersion, loadParams } from "@/lib/repo";
+import { DEFAULT_INSTRUMENTS, DEFAULT_PARAMS, type MonthlySheet } from "@pea/core";
+
+const run = process.env.DATABASE_URL ? describe : describe.skip;
+const d = (s: string) => new Date(`${s}T00:00:00.000Z`);
+
+run("intégration base de données", () => {
+  beforeAll(async () => {
+    await db.$executeRawUnsafe('TRUNCATE "CashMovement", "Order", "Quote", "MonthlySheet", "Parameter", "Instrument", "Alert", "JobRun", "AuditLog", "MarketPoint" CASCADE');
+    for (const p of DEFAULT_PARAMS) {
+      await db.parameter.create({ data: { key: p.key, value: p.value as object, validFrom: d(p.validFrom), validTo: null, source: p.source, confirmed: p.confirmed } });
+    }
+    for (const i of DEFAULT_INSTRUMENTS) {
+      await db.instrument.create({
+        data: { isin: i.isin, ticker: i.ticker, name: i.name, kind: i.kind, mic: i.mic, sector: i.sector, country: i.country, tickE4: i.tickE4, peaEligible: i.pea.eligible, peaSource: i.pea.source, peaCheckedAt: d(i.pea.checkedAt) },
+      });
+    }
+    // Cours fictifs pour le test
+    for (const [isin, p] of [["FR001400U5Q4", 50_000n], ["FR0000045072", 160_000n], ["FR0000120271", 550_000n]] as const) {
+      await db.quote.create({ data: { isin, priceE4: p, asOf: new Date("2027-01-19T16:35:00Z"), delay: "clôture", source: "test" } });
+    }
+  });
+  afterAll(async () => db.$disconnect());
+
+  it("refuse un ordre fractionnaire ou non éligible", async () => {
+    await expect(recordOrder({ date: "2026-12-21", isin: "FR001400U5Q4", side: "buy", qty: 1.5, priceE4: 50_000, feeCents: 99 })).rejects.toThrow(InputError);
+    await db.instrument.update({ where: { isin: "FR0000120271" }, data: { peaEligible: false } });
+    await expect(recordOrder({ date: "2026-12-21", isin: "FR0000120271", side: "buy", qty: 1, priceE4: 550_000, feeCents: 99 })).rejects.toThrow(/éligible/);
+    await db.instrument.update({ where: { isin: "FR0000120271" }, data: { peaEligible: true } });
+  });
+
+  it("enregistre un versement et un ordre, puis calcule la fiche de janvier", async () => {
+    await recordCash("2026-12-18", "contribution", 20_000, "Versement décembre");
+    await recordOrder({ date: "2026-12-21", isin: "FR001400U5Q4", side: "buy", qty: 25, priceE4: 50_100, feeCents: 99 });
+    const cash = await db.cashMovement.findMany();
+    expect(cash.reduce((s, c) => s + c.amountCents, 0n)).toBe(20_000n - 12_525n - 99n);
+
+    const out = await generateSheet("2027-01-20", { send: false });
+    expect(out.created).toBe(true);
+    const row = await db.monthlySheet.findUniqueOrThrow({ where: { id: out.id } });
+    const sheet = row.payload as unknown as MonthlySheet;
+    expect(sheet.etf.order?.qty).toBe(25);
+    expect(sheet.plannedContributionAddedCents).toBe(20_000);
+    expect(row.text).toContain("pas un conseil en investissement personnalisé");
+  });
+
+  it("versionne un paramètre sans toucher aux fiches passées", async () => {
+    const before = (await loadParams()).get("plan.settings", "2027-01-20");
+    await addParamVersion({ key: "plan.settings", value: { ...before, coreTargetCents: 15_000 }, validFrom: "2027-02-01", source: "test", confirmed: true });
+    const store = await loadParams();
+    expect(store.get("plan.settings", "2027-01-20").coreTargetCents).toBe(13_000);
+    expect(store.get("plan.settings", "2027-02-22").coreTargetCents).toBe(15_000);
+  });
+});

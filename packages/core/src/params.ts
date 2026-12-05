@@ -89,8 +89,32 @@ export interface TaxSettings {
   contributionCapCents: Cents;
 }
 
+export interface MarketHours {
+  /** Fuseau de la place, ex. Europe/Paris. */
+  timeZone: string;
+  /** Ouverture « 09:00 ». */
+  open: string;
+  /** Clôture « 17:30 ». */
+  close: string;
+  /** Jours de fermeture (AAAA-MM-JJ). */
+  holidays: IsoDate[];
+}
+
+export interface DataSettings {
+  /** Appels quotidiens autorisés chez le fournisseur de cours (offre gratuite EODHD : 20). */
+  quotesDailyCallLimit: number;
+  /** Heure (Paris) de la récupération des clôtures, « 17:45 ». */
+  closeFetchTime: string;
+  /** Heure (Paris) d'envoi de la fiche le jour d'investissement, « 07:30 ». */
+  sheetSendTime: string;
+  /** Variation quotidienne déclenchant une alerte sur une ligne détenue, en pb. */
+  dailyMoveAlertBp: Bp;
+}
+
 export interface ParamTypes {
   "fees.schedule": FeeSchedule;
+  "market.hours": MarketHours;
+  "data.settings": DataSettings;
   "rules.portfolio": PortfolioRules;
   "plan.settings": PlanSettings;
   "tax.pea": TaxSettings;
