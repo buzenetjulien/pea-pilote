@@ -1,7 +1,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { formatEur, formatPrice, parseEurToCents, parseOrdersCsv, parsePriceE4, computePositions } from "@pea/core";
-import { InputError, deleteOrder, loadCash, loadInstruments, loadOrders, recordCash, recordOrder } from "@/lib/repo";
+import { InputError, deleteOrder, loadBonuses, loadCash, loadInstruments, loadOrders, recordCash, recordOrder } from "@/lib/repo";
 import { requireUser } from "@/lib/supabase-server";
 import { toIsoDate } from "@/lib/convert";
 import { Tabs } from "../nav";
@@ -25,6 +25,7 @@ async function addOrder(fd: FormData) {
       qty: Number(qtyRaw),
       priceE4: parsePriceE4(String(fd.get("price"))),
       feeCents: parseEurToCents(String(fd.get("fee"))),
+      bonusId: String(fd.get("pocket") || "") || undefined,
     }, "manual", String(fd.get("note") || "") || undefined);
   } catch (e) {
     back((e as Error).message);
@@ -71,10 +72,10 @@ async function removeOrder(fd: FormData) {
   back();
 }
 
-export default async function OrdersPage({ searchParams }: { searchParams: Promise<{ e?: string; ok?: string }> }) {
+export default async function OrdersPage({ searchParams }: { searchParams: Promise<{ e?: string; ok?: string; prime?: string }> }) {
   await requireUser();
   const sp = await searchParams;
-  const [instruments, orders, cash] = await Promise.all([loadInstruments(), loadOrders(), loadCash()]);
+  const [instruments, orders, cash, bonuses] = await Promise.all([loadInstruments(), loadOrders(), loadCash(), loadBonuses()]);
   const byIsin = new Map(instruments.map((i) => [i.isin, i]));
   const positions = computePositions(orders);
   const today = toIsoDate(new Date());
@@ -101,6 +102,14 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
         <label>Cours d'exécution (€)<input name="price" inputMode="decimal" placeholder="5,0125" required /></label>
         <label>Frais (€)<input name="fee" inputMode="decimal" placeholder="0,99" required /></label>
         <label>Note<input name="note" /></label>
+        <label className="full">Poche
+          <select name="pocket" defaultValue={sp.prime ?? ""}>
+            <option value="">Stratégie mensuelle</option>
+            {bonuses.map((b) => (
+              <option key={b.id} value={b.id}>Prime du {toIsoDate(b.date)} ({formatEur(Number(b.amountCents))})</option>
+            ))}
+          </select>
+        </label>
         <button className="full" type="submit">Enregistrer l'ordre</button>
       </form>
 
@@ -129,7 +138,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
           {orders.slice().reverse().map((o) => (
             <tr key={o.id}>
               <td>{o.date}</td>
-              <td>{o.side === "sell" ? "Vente " : ""}{byIsin.get(o.isin)?.name}</td>
+              <td>{o.side === "sell" ? "Vente " : ""}{byIsin.get(o.isin)?.name}{o.bonusId ? " (prime)" : ""}</td>
               <td className="num">{o.qty}</td>
               <td className="num">{formatPrice(o.priceE4)}</td>
               <td className="num">{formatEur(o.feeCents)}</td>

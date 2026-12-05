@@ -113,6 +113,8 @@ export interface MonthlySheet {
   portfolioBefore: PortfolioSnapshot;
   portfolioAfter: PortfolioSnapshot;
   totalContributionsCents: Cents;
+  /** Poche des primes, suivie à part (actions achetées avec les primes et part non investie). */
+  bonusPocket: PortfolioSnapshot;
   concentration: ConcentrationAlert[];
   outOfReach: OutOfReach[];
   trace: string[];
@@ -450,13 +452,25 @@ export function buildMonthlySheet(input: MonthlyInput): MonthlySheet {
 
   const instruments = new Map(input.instruments.map((i) => [i.isin, i]));
   const prices = new Map(Object.entries(input.quotes).map(([isin, q]) => [isin, q.priceE4]));
-  const orders = input.orders.filter((o) => o.date <= date);
+  const allOrders = input.orders.filter((o) => o.date <= date);
+  // Deux poches séparées (choix de Julien du 05/12/2026) : la stratégie mensuelle ne voit ni les primes,
+  // ni les ordres payés avec, ni leurs mouvements d'espèces. Seul le compte des ordres de l'année
+  // (exonération d'abonnement) reste commun, comme chez la banque.
+  const bonusOrders = allOrders.filter((o) => o.bonusId);
+  const orders = allOrders.filter((o) => !o.bonusId);
+  const bonusOrderIds = new Set(bonusOrders.map((o) => o.id));
+  const monthlyCash = input.cash.filter((m) => m.kind !== "bonus" && !(m.orderId && bonusOrderIds.has(m.orderId)));
 
   // Espèces : on ajoute le versement du mois s'il n'est pas encore enregistré.
   const month = monthKey(date);
-  const hasContribution = input.cash.some((m) => m.kind === "contribution" && monthKey(m.date) === month);
+  const hasContribution = monthlyCash.some((m) => m.kind === "contribution" && monthKey(m.date) === month);
   const plannedContributionAddedCents = hasContribution ? 0 : plan.monthlyContributionCents;
-  const cashBeforeCents = cashBalance(input.cash, date) + plannedContributionAddedCents;
+  const cashBeforeCents = cashBalance(monthlyCash, date) + plannedContributionAddedCents;
+  const bonusCashCents = cashBalance(input.cash, date) - cashBalance(monthlyCash, date);
+  const bonusPocket = snapshotWith(bonusOrders, instruments, prices, Math.max(bonusCashCents, 0));
+  if (bonusOrders.length > 0 || bonusCashCents > 0) {
+    trace.push(`Poche des primes (${formatEur(bonusPocket.totalValueCents)}) suivie à part : elle n'entre pas dans ce calcul.`);
+  }
   if (plannedContributionAddedCents > 0) {
     trace.push(`Versement de ${formatEur(plannedContributionAddedCents)} du mois pas encore enregistré : il est compté comme prévu.`);
   }
@@ -464,7 +478,7 @@ export function buildMonthlySheet(input: MonthlyInput): MonthlySheet {
   const portfolioBefore = snapshotWith(orders, instruments, prices, cashBeforeCents);
   const ordersThisMonthBefore = orders.filter((o) => monthKey(o.date) === month).length;
   const year = date.slice(0, 4);
-  const ordersThisYear = orders.filter((o) => o.date.slice(0, 4) === year).length;
+  const ordersThisYear = allOrders.filter((o) => o.date.slice(0, 4) === year).length;
   const monthsLeft = 12 - Number(date.slice(5, 7)) + 1;
 
   // 1. ETF cœur
@@ -618,7 +632,8 @@ export function buildMonthlySheet(input: MonthlyInput): MonthlySheet {
     subscription,
     portfolioBefore,
     portfolioAfter,
-    totalContributionsCents: totalContributions(input.cash, date) + plannedContributionAddedCents,
+    totalContributionsCents: totalContributions(monthlyCash, date) + plannedContributionAddedCents,
+    bonusPocket,
     concentration,
     outOfReach,
     trace,

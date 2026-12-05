@@ -101,6 +101,10 @@ export function renderSheet(sheet: MonthlySheet, ctx: RenderContext): RenderedSh
     `Plus-value latente : ${formatEur(gain)}`,
   ];
   if (ctx.performanceLine) portfolio.push(ctx.performanceLine);
+  const bp = sheet.bonusPocket;
+  if (bp && bp.totalValueCents > 0) {
+    portfolio.push(`Poche des primes, suivie à part : ${formatEur(bp.totalValueCents)}, dont ${formatEur(bp.cashCents)} pas encore investis.`);
+  }
   portfolio.push(
     `Répartition : ETF ${formatBp(p.etfWeightBp)} — actions ${formatBp(p.stocksWeightBp)} — espèces ${formatBp(p.cashWeightBp)}`,
   );

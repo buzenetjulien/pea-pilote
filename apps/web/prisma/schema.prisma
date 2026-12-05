@@ -103,6 +103,9 @@ model Order {
   origin      OrderOrigin @default(manual)
   sheetId     String?
   sheet       MonthlySheet? @relation(fields: [sheetId], references: [id])
+  /// Ordre payé avec une prime : poche des primes, hors stratégie mensuelle.
+  bonusId     String?
+  bonus       Bonus?      @relation(fields: [bonusId], references: [id], onDelete: Restrict)
   note        String?
   createdAt   DateTime    @default(now())
 
@@ -111,6 +114,7 @@ model Order {
 
 enum CashKind {
   contribution
+  bonus
   buy
   sell
   dividend
@@ -127,10 +131,29 @@ model CashMovement {
   amountCents BigInt
   orderId     String?
   order       Order?   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  bonusId     String?
+  bonus       Bonus?   @relation(fields: [bonusId], references: [id], onDelete: Cascade)
   label       String?
   createdAt   DateTime @default(now())
 
   @@index([date])
+}
+
+/// Prime versée sur le PEA et investie en actions, à part de la stratégie mensuelle.
+model Bonus {
+  id          String   @id @default(cuid())
+  date        DateTime @db.Date
+  amountCents BigInt
+  label       String?
+  /// Dossier préparé pour Claude, tel qu'il a été copié.
+  dossier     String?
+  /// Réponse collée (texte complet) et plan vérifié.
+  answer      String?
+  plan        Json?
+  createdAt   DateTime @default(now())
+
+  orders Order[]
+  cash   CashMovement[]
 }
 
 /// Fiche d'ordre du mois, figée : sert de journal et se rapproche des ordres réels.

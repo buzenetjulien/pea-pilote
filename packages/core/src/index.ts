@@ -10,3 +10,4 @@ export * from "./defaults";
 export * from "./render";
 export * from "./csv";
 export * from "./calendar";
+export * from "./bonus";

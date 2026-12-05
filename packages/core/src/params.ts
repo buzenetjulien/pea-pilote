@@ -127,6 +127,23 @@ export interface DataSettings {
   dailyMoveAlertBp: Bp;
 }
 
+/**
+ * Primes investies en actions (choix de Julien du 05/12/2026 : les règles de construction mensuelles
+ * ne s'appliquent pas aux achats faits avec une prime ; restent contrôlés : éligibilité PEA, place autorisée,
+ * actions entières, montant disponible et nombre d'ordres).
+ */
+export interface BonusSettings {
+  /** Nombre maximum d'ordres pour investir une prime. */
+  maxOrders: number;
+  /** Titres proposés pour une prime (ISIN), en plus des lignes déjà détenues. */
+  candidates: string[];
+  /** Montant minimum d'un ordre de prime, pour éviter les petits ordres à frais fixes. */
+  minOrderCents: Cents;
+  /** Seuils d'information affichés (non bloquants) : poids d'une ligne et part des actions dans le PEA. */
+  infoMaxWeightPerStockBp: Bp;
+  infoMaxStocksTotalBp: Bp;
+}
+
 export interface ParamTypes {
   "fees.schedule": FeeSchedule;
   "market.hours": MarketHours;
@@ -134,6 +151,7 @@ export interface ParamTypes {
   "rules.portfolio": PortfolioRules;
   "plan.settings": PlanSettings;
   "tax.pea": TaxSettings;
+  "bonus.settings": BonusSettings;
 }
 
 export type ParamKey = keyof ParamTypes;

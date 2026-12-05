@@ -51,7 +51,10 @@ export function toInstrument(i: DbInstrument): Instrument {
 }
 
 export function toOrder(o: DbOrder): ExecutedOrder {
-  return { id: o.id, date: toIsoDate(o.date), isin: o.isin, side: o.side, qty: o.qty, priceE4: num(o.priceE4), feeCents: num(o.feeCents) };
+  return {
+    id: o.id, date: toIsoDate(o.date), isin: o.isin, side: o.side, qty: o.qty, priceE4: num(o.priceE4), feeCents: num(o.feeCents),
+    bonusId: o.bonusId ?? undefined,
+  };
 }
 
 export function toCash(c: DbCash): CashMovement {

@@ -57,7 +57,13 @@ async function trackedIsins(): Promise<string[]> {
   const plan = params.get("plan.settings", today);
   const held = [...computePositions(orders).values()].filter((p) => p.qty > 0).map((p) => p.isin);
   const targets = Object.keys(plan.secondOrderTargetsBp ?? {});
-  const ordered = [plan.coreIsin, ...held, ...targets, ...plan.rotation, ...instruments.map((i) => i.isin)];
+  let bonusCandidates: string[] = [];
+  try {
+    bonusCandidates = params.get("bonus.settings", today).candidates;
+  } catch {
+    /* paramètre absent d'une base ancienne : lancer les graines */
+  }
+  const ordered = [plan.coreIsin, ...held, ...targets, ...plan.rotation, ...bonusCandidates, ...instruments.map((i) => i.isin)];
   return [...new Set(ordered)];
 }
 

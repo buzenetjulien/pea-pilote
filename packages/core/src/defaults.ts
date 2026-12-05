@@ -113,6 +113,34 @@ export const DEFAULT_PARAMS: DatedParam[] = [
     value: { quotesDailyCallLimit: 20, closeFetchTime: "17:45", sheetSendTime: "07:30", dailyMoveAlertBp: 500 },
   },
   {
+    key: "bonus.settings",
+    validFrom: "2026-12-01",
+    validTo: null,
+    confirmed: true,
+    source: "Choix de Julien du 05/12/2026 : primes quadrimestrielles entièrement en actions, règles mensuelles levées pour ces achats",
+    note: "Jusqu'à 5 ordres par prime ; ordres d'au moins 300 € pour que les frais restent sous 0,35 %.",
+    value: {
+      maxOrders: 5,
+      candidates: [
+        "FR0014003TT8", // Dassault Systèmes
+        "FR0000120271", // TotalEnergies
+        "FR0000120578", // Sanofi
+        "FR0000125486", // Vinci
+        "NL0000226223", // STMicroelectronics
+        "FR0000121972", // Schneider Electric
+        "NL0010273215", // ASML
+        "NL0010832176", // argenx
+        "NL0012866412", // BE Semiconductor Industries
+        "FR0000120073", // Air Liquide
+        "FR0010307819", // Legrand
+        "FR0013280286", // bioMérieux
+      ],
+      minOrderCents: 30_000,
+      infoMaxWeightPerStockBp: 800,
+      infoMaxStocksTotalBp: 3_000,
+    },
+  },
+  {
     key: "tax.pea",
     validFrom: "2026-01-01",
     validTo: null,
@@ -181,4 +209,6 @@ export const DEFAULT_INSTRUMENTS: Instrument[] = [
   stock("NL0000226223", "STMPA", "STMicroelectronics", "Technologie", "NL"),
   stock("FR0010307819", "LR", "Legrand", "Industrie", "FR"),
   stock("FR0013280286", "BIM", "bioMérieux", "Santé", "FR"),
+  stock("NL0010832176", "ARGX", "argenx", "Santé", "NL", "XBRU"),
+  stock("NL0012866412", "BESI", "BE Semiconductor Industries", "Technologie", "NL", "XAMS"),
 ];

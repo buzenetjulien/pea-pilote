@@ -44,6 +44,13 @@ export const PARAM_SCHEMAS: Record<ParamKey, z.ZodType> = {
   "market.hours": z.object({ timeZone: z.string(), open: z.string().regex(/^\d{2}:\d{2}$/), close: z.string().regex(/^\d{2}:\d{2}$/), holidays: z.array(isoDate) }),
   "data.settings": z.object({ quotesDailyCallLimit: int.min(0), closeFetchTime: z.string(), sheetSendTime: z.string(), dailyMoveAlertBp: bp }),
   "tax.pea": z.object({ incomeTaxBeforeLockBp: bp, socialLevyBp: bp, lockYears: int.min(0), contributionCapCents: cents }),
+  "bonus.settings": z.object({
+    maxOrders: int.min(1).max(20),
+    candidates: z.array(z.string().length(12)),
+    minOrderCents: cents,
+    infoMaxWeightPerStockBp: bp,
+    infoMaxStocksTotalBp: bp,
+  }),
 };
 
 export const PARAM_LABELS: Record<ParamKey, string> = {
@@ -53,4 +60,5 @@ export const PARAM_LABELS: Record<ParamKey, string> = {
   "market.hours": "Horaires et jours fériés d'Euronext",
   "data.settings": "Données : quota, horaires des tâches, seuil d'alerte",
   "tax.pea": "Fiscalité du PEA",
+  "bonus.settings": "Primes : nombre d'ordres, titres proposés, montant minimum",
 };

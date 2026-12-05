@@ -10,6 +10,15 @@ Application personnelle de pilotage d'un PEA : chaque mois, elle calcule la **fi
   - Si aucune ligne ne passe, la cagnotte complète WPEA (`secondOrderFallback: "core"`).
 - Les modes `rotation` et `rebalance` restent disponibles dans *Paramètres > Plan*.
 
+## Primes (poche à part)
+
+Les primes (tous les 4 mois, montant variable) forment une **poche séparée** : la fiche mensuelle ne voit ni les primes, ni les actions achetées avec, ni leurs espèces. Seul le compte des ordres de l'année reste commun, puisque la banque compte tous les ordres pour l'exonération d'abonnement.
+
+1. Onglet *Primes* : saisir la date et le montant.
+2. L'application liste les titres possibles (paramètre `bonus.settings`) avec le coût d'une action et la quantité achetable, puis prépare un **dossier** à coller dans Claude.
+3. Claude choisit selon l'actualité et répond avec un bloc JSON ; on colle la réponse, l'application la vérifie : éligibilité PEA, actions entières, montant disponible, 5 ordres au plus, 300 € minimum par ordre. Les règles mensuelles (8 % par ligne, 30 % d'actions) sont levées pour les primes et seulement signalées.
+4. Les ordres passés se saisissent dans *Ordres* avec la poche « Prime du … ».
+
 Conception gratuite : aucun coût récurrent (offres gratuites de Vercel, Supabase, Resend, EODHD et de la BCE).
 
 > Informations à but pédagogique, pas un conseil en investissement personnalisé.

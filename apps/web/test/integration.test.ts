@@ -5,8 +5,8 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db } from "@/lib/db";
 import { generateSheet } from "@/lib/jobs";
-import { InputError, recordCash, recordOrder, addParamVersion, loadParams } from "@/lib/repo";
-import { DEFAULT_INSTRUMENTS, DEFAULT_PARAMS, type MonthlySheet } from "@pea/core";
+import { InputError, recordCash, recordOrder, addParamVersion, loadParams, recordBonus, deleteBonus, loadCash, loadOrders, loadInstruments, latestQuotes } from "@/lib/repo";
+import { bonusEnvelope, buildMonthlySheet, DEFAULT_INSTRUMENTS, DEFAULT_PARAMS, type MonthlySheet } from "@pea/core";
 
 const run = process.env.DATABASE_URL ? describe : describe.skip;
 const d = (s: string) => new Date(`${s}T00:00:00.000Z`);
@@ -24,7 +24,7 @@ run("intégration base de données", () => {
     }
     // Cours fictifs pour le test
     // WPEA (ETF cœur), PAEEM (émergents), Dassault Systèmes, TotalEnergies
-    for (const [isin, p] of [["IE0002XZSHO1", 71_100n], ["FR0013412020", 339_900n], ["FR0014003TT8", 230_000n], ["FR0000120271", 810_000n]] as const) {
+    for (const [isin, p] of [["IE0002XZSHO1", 71_100n], ["FR0013412020", 339_900n], ["FR0014003TT8", 230_000n], ["FR0000120271", 810_000n], ["NL0010273215", 12_800_000n]] as const) {
       await db.quote.create({ data: { isin, priceE4: p, asOf: new Date("2027-01-19T16:35:00Z"), delay: "clôture", source: "test" } });
     }
   });
@@ -61,5 +61,26 @@ run("intégration base de données", () => {
     const store = await loadParams();
     expect(store.get("plan.settings", "2027-01-20").coreTargetCents).toBe(12_000);
     expect(store.get("plan.settings", "2027-02-22").coreTargetCents).toBe(15_000);
+  });
+
+  it("une prime reste dans sa poche : la fiche mensuelle ne change pas", async () => {
+    const [params, instruments] = await Promise.all([loadParams(), loadInstruments()]);
+    const quotes = await latestQuotes();
+    const sheetAt = async () => buildMonthlySheet({ date: "2027-01-20", params, instruments, orders: await loadOrders(), cash: await loadCash(), quotes });
+    const before = await sheetAt();
+
+    const id = await recordBonus("2027-01-15", 250_000, "Prime de janvier");
+    await expect(recordCash("2027-01-15", "bonus", 250_000)).rejects.toThrow(InputError);
+    const env = bonusEnvelope({ date: "2027-01-16", bonusId: id, params, instruments, orders: await loadOrders(), cash: await loadCash(), quotes });
+    expect(env.availableCents).toBe(250_000);
+    expect(env.candidates.find((c) => c.isin === "NL0010273215")?.maxQty).toBe(1);
+
+    await recordOrder({ date: "2027-01-16", isin: "NL0010273215", side: "buy", qty: 1, priceE4: 12_810_000, feeCents: 115, bonusId: id });
+    const after = await sheetAt();
+    expect(after.etf).toEqual(before.etf);
+    expect(after.secondEtf).toEqual(before.secondEtf);
+    expect(after.kittyAfterCents).toBe(before.kittyAfterCents);
+    expect(after.bonusPocket.lines.map((l) => l.isin)).toEqual(["NL0010273215"]);
+    await expect(deleteBonus(id)).rejects.toThrow(/ordres sont rattachés/);
   });
 });

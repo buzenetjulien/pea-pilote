@@ -65,6 +65,7 @@ export async function recordOrder(
   note?: string,
 ): Promise<string> {
   const [instrumentRow, orders] = await Promise.all([db.instrument.findUnique({ where: { isin: input.isin } }), loadOrders()]);
+  if (input.bonusId && !(await db.bonus.findUnique({ where: { id: input.bonusId } }))) throw new InputError("prime inconnue");
   const held = computePositions(orders).get(input.isin)?.qty ?? 0;
   try {
     validateOrder({ ...input, id: "new" }, instrumentRow ? toInstrument(instrumentRow) : undefined, held);
@@ -86,7 +87,8 @@ export async function recordOrder(
         feeCents: big(input.feeCents),
         origin,
         note,
-        sheetId: sheet?.id,
+        sheetId: input.bonusId ? undefined : sheet?.id,
+        bonusId: input.bonusId,
       },
     });
     const mv = cashMovementForOrder({ ...input, id: created.id });
@@ -108,6 +110,7 @@ export async function deleteOrder(id: string): Promise<void> {
 
 export async function recordCash(date: string, kind: CashKind, amountCents: number, label?: string): Promise<void> {
   if (kind === "buy" || kind === "sell") throw new InputError("les achats et ventes passent par la saisie d'un ordre");
+  if (kind === "bonus") throw new InputError("une prime se saisit dans l'onglet Primes");
   if (!Number.isSafeInteger(amountCents) || amountCents === 0) throw new InputError("montant invalide");
   await db.$transaction([
     db.cashMovement.create({ data: { date: fromIsoDate(date), kind, amountCents: big(amountCents), label } }),
@@ -146,4 +149,38 @@ export async function addParamVersion(p: Omit<DatedParam, "validTo">): Promise<v
 export async function paramHistory(key: ParamKey) {
   const rows = await db.parameter.findMany({ where: { key }, orderBy: { validFrom: "desc" } });
   return rows.map(toParam);
+}
+
+export async function loadBonuses() {
+  return db.bonus.findMany({ orderBy: { date: "desc" } });
+}
+
+/** Enregistre une prime : la prime elle-même et son entrée d'espèces, dans la poche des primes. */
+export async function recordBonus(date: string, amountCents: number, label?: string): Promise<string> {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new InputError("date invalide");
+  if (!Number.isSafeInteger(amountCents) || amountCents <= 0) throw new InputError("montant invalide");
+  const bonus = await db.$transaction(async (tx) => {
+    const b = await tx.bonus.create({ data: { date: fromIsoDate(date), amountCents: big(amountCents), label } });
+    await tx.cashMovement.create({ data: { date: fromIsoDate(date), kind: "bonus", amountCents: big(amountCents), bonusId: b.id, label: label ?? "Prime" } });
+    await tx.auditLog.create({ data: { action: "bonus.create", detail: `${amountCents} le ${date}` } });
+    return b;
+  });
+  return bonus.id;
+}
+
+/** Supprime une prime tant qu'aucun ordre n'y est rattaché. */
+export async function deleteBonus(id: string): Promise<void> {
+  if ((await db.order.count({ where: { bonusId: id } })) > 0) throw new InputError("des ordres sont rattachés à cette prime : supprime-les d'abord");
+  await db.$transaction([db.bonus.delete({ where: { id } }), db.auditLog.create({ data: { action: "bonus.delete", detail: id } })]);
+}
+
+export async function saveBonusDossier(id: string, dossier: string): Promise<void> {
+  await db.bonus.update({ where: { id }, data: { dossier } });
+}
+
+export async function saveBonusAnswer(id: string, answer: string, plan: object): Promise<void> {
+  await db.$transaction([
+    db.bonus.update({ where: { id }, data: { answer, plan } }),
+    db.auditLog.create({ data: { action: "bonus.answer", detail: id } }),
+  ]);
 }
